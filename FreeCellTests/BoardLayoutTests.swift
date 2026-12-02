@@ -30,15 +30,18 @@ struct BoardLayoutTests {
         #expect(layout.arrangement == .sides)
         #expect(layout.slotRect(.freeCell(0)).maxX < layout.slotRect(.cascade(0)).minX)
         #expect(layout.slotRect(.foundation(0)).minX > layout.slotRect(.cascade(7)).maxX)
+        // The piles in a stack overlap, so the cards are much wider than with two piles side by side.
+        #expect(layout.cardSize.width > 70)
     }
 
     @Test(arguments: boards)
     func everyPileIsOnTheBoardAndPilesDoNotOverlap(board: (name: String, size: CGSize)) {
         let layout = BoardLayout(size: board.size)
         let bounds = CGRect(origin: .zero, size: board.size)
-        let rects = allPiles().map(layout.slotRect)
+        // A covered pile in a side stack shows only its top band, so compare the visible parts.
+        let rects = allPiles().map(layout.visibleRect)
         for (i, rect) in rects.enumerated() {
-            #expect(bounds.contains(rect), "\(board.name): \(allPiles()[i]) is off the board")
+            #expect(bounds.contains(layout.slotRect(allPiles()[i])), "\(board.name): \(allPiles()[i]) is off the board")
             for other in rects[(i + 1)...] {
                 #expect(!rect.intersects(other), "\(board.name): piles overlap")
             }
