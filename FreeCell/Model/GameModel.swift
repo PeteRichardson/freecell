@@ -13,6 +13,8 @@ final class GameModel {
     private(set) var message: String?
     /// Goes up by one for each refused move, to start haptic feedback.
     private(set) var refusedMoveCount = 0
+    /// Examines the game after each move. Nil while the coach is off.
+    private(set) var coach: Coach?
 
     /// The player's moves, each with the board before it.
     private var history: [(board: Board, move: Move)] = []
@@ -27,6 +29,16 @@ final class GameModel {
     var canReview: Bool { !isAutoplaying && !isWon }
     /// True when a new game would throw away the player's work.
     var isInProgress: Bool { moveCount > 0 && !isWon }
+
+    var isCoachOn: Bool {
+        get { coach != nil }
+        set {
+            guard newValue != isCoachOn else { return }
+            coach?.cancel()
+            coach = newValue ? Coach() : nil
+            updateCoach()
+        }
+    }
 
     static let moveAnimation = Animation.easeInOut(duration: 0.22)
 
@@ -83,6 +95,7 @@ final class GameModel {
             history.removeAll()
             board = Deal.board(number: number)
         }
+        updateCoach()
         startAutoplay()
     }
 
@@ -93,12 +106,21 @@ final class GameModel {
             lastMovedCardIDs = []
             board = history.removeLast().board
         }
+        updateCoach()
     }
 
     /// Starts a review of the game so far.
     func makeReview() -> GameReview {
         clearMessage()
-        return GameReview(positions: history.map(\.board) + [board], moves: history.map(\.move))
+        return GameReview(positions: positions, moves: history.map(\.move))
+    }
+
+    /// The board before each of the player's moves, then the board now.
+    private var positions: [Board] { history.map(\.board) + [board] }
+
+    /// Call this after each change of the history.
+    private func updateCoach() {
+        coach?.examine(positions: positions, moves: history.map(\.move))
     }
 
     /// Continues the game from the board that the review shows. Undo goes back through the moves
@@ -110,6 +132,7 @@ final class GameModel {
             history = zip(positions, moves).map { ($0, $1) }
             board = positions.last!
         }
+        updateCoach()
     }
 
     /// Does a move for the player. Returns false, and tells the player why, if the rules do not allow it.
@@ -126,6 +149,7 @@ final class GameModel {
             lastMovedCardIDs = Set(board.cards(in: move.from).suffix(move.count).map(\.id))
             board.apply(move)
         }
+        updateCoach()
         startAutoplay()
         return true
     }

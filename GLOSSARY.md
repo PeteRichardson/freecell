@@ -28,6 +28,10 @@ _Avoid_: Dead, stuck (a player can be stuck in a winnable position)
 An examination of the player's game that finds the losing move and shows moves that win.
 _Avoid_: Analysis, replay, hint
 
+**Coach**:
+An option that examines the game after each move, tells the player if the position is winnable or lost, and warns after the losing move. It does not show moves that win.
+_Avoid_: Hint, tutor, assistant
+
 **Losing move**:
 The move that changed a winnable position into a lost position. A game has at most one.
 _Avoid_: Mistake, blunder

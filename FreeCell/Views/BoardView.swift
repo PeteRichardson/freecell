@@ -45,6 +45,8 @@ struct BoardView: View {
                     // The red frame is around the yellow one, so both show if the moves use the same card or pile.
                     if let move = review.losingMove { moveHighlight(move, color: .red, ring: 2, layout: layout) }
                     if let move = review.winningMove { moveHighlight(move, color: .yellow, ring: 1, layout: layout) }
+                } else if let losing = game.coach?.losingMove {
+                    losingMoveHighlight(losing, layout: layout)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
@@ -126,10 +128,10 @@ struct BoardView: View {
     /// A frame around the cards that move, and a dashed frame around the place they go to.
     /// The frames are outside the cards, so they do not cover the ranks. Ring 1 touches the card.
     private func moveHighlight(_ move: Move, color: Color, ring: CGFloat, layout: BoardLayout) -> some View {
-        let lineWidth = max(2, min(4, layout.cardSize.width * 0.04))
+        let lineWidth = highlightLineWidth(layout)
         let inset = -ring * lineWidth
         let shape = RoundedRectangle(cornerRadius: layout.cornerRadius - inset)
-        let source = sourceRect(move, layout: layout).insetBy(dx: inset, dy: inset)
+        let source = rect(ofLast: move.count, in: move.from, layout: layout).insetBy(dx: inset, dy: inset)
         let target = targetRect(move.to, layout: layout).insetBy(dx: inset, dy: inset)
         return ZStack(alignment: .topLeading) {
             shape.strokeBorder(color, lineWidth: lineWidth)
@@ -144,11 +146,38 @@ struct BoardView: View {
         .accessibilityHidden(true)
     }
 
-    /// The rectangle around the cards that `move` takes.
-    private func sourceRect(_ move: Move, layout: BoardLayout) -> CGRect {
-        guard case .cascade(let column) = move.from else { return layout.visibleRect(move.from) }
+    /// A red frame around the cards of the losing move, in their new place. There is no frame if
+    /// they went on to a foundation by themselves.
+    @ViewBuilder
+    private func losingMoveHighlight(_ losing: Coach.LosingMove, layout: BoardLayout) -> some View {
+        let pile = losing.move.to
+        if board.cards(in: pile).suffix(losing.cards.count) == losing.cards[...] {
+            cardFrame(ofLast: losing.cards.count, in: pile, color: .red, layout: layout)
+        }
+    }
+
+    /// A frame on the outside of the last `cardCount` cards of `pile`.
+    private func cardFrame(ofLast cardCount: Int, in pile: Pile, color: Color, layout: BoardLayout) -> some View {
+        let lineWidth = highlightLineWidth(layout)
+        let rect = rect(ofLast: cardCount, in: pile, layout: layout).insetBy(dx: -lineWidth, dy: -lineWidth)
+        return RoundedRectangle(cornerRadius: layout.cornerRadius + lineWidth)
+            .strokeBorder(color, lineWidth: lineWidth)
+            .frame(width: rect.width, height: rect.height)
+            .position(x: rect.midX, y: rect.midY)
+            .zIndex(900)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func highlightLineWidth(_ layout: BoardLayout) -> CGFloat {
+        max(2, min(4, layout.cardSize.width * 0.04))
+    }
+
+    /// The rectangle around the last `cardCount` cards of `pile`.
+    private func rect(ofLast cardCount: Int, in pile: Pile, layout: BoardLayout) -> CGRect {
+        guard case .cascade(let column) = pile else { return layout.visibleRect(pile) }
         let count = board.cascades[column].count
-        return layout.cardRect(cascade: column, index: max(0, count - move.count), count: count)
+        return layout.cardRect(cascade: column, index: max(0, count - cardCount), count: count)
             .union(layout.cardRect(cascade: column, index: max(0, count - 1), count: count))
     }
 

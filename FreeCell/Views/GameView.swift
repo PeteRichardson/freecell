@@ -3,6 +3,7 @@ import SwiftUI
 struct GameView: View {
     @State private var setting: DifficultySetting
     @State private var game: GameModel
+    @AppStorage("coach") private var isCoachOn = false
     @State private var isConfirmingNewGame = false
     /// The review of the current game, while it is open.
     @State private var review: GameReview?
@@ -33,6 +34,8 @@ struct GameView: View {
         }
         .background(Felt().ignoresSafeArea())
         .overlay(alignment: .bottom) { messageBanner }
+        // On a short screen, the columns go down to the bottom, so the warning covers the title and no cards.
+        .overlay(alignment: isShort ? .top : .bottom) { coachBanner }
         .overlay {
             if game.isWon {
                 VictoryView(dealNumber: game.dealNumber, difficulty: game.difficulty, moveCount: game.moveCount) {
@@ -43,7 +46,9 @@ struct GameView: View {
         }
         .animation(.easeInOut(duration: 0.5).delay(game.isWon ? 0.4 : 0), value: game.isWon)
         .sensoryFeedback(.error, trigger: game.refusedMoveCount)
+        .sensoryFeedback(.warning, trigger: game.coach?.losingMove) { _, losing in losing != nil }
         .sensoryFeedback(.success, trigger: game.isWon) { _, won in won }
+        .onChange(of: isCoachOn, initial: true) { game.isCoachOn = isCoachOn }
         .alert("Abandon this game?", isPresented: $isConfirmingNewGame) {
             Button("New Game", role: .destructive, action: startNewGame)
             Button("Keep Playing", role: .cancel) {}
@@ -54,6 +59,7 @@ struct GameView: View {
             canUndo: review == nil && game.canUndo,
             canReview: review == nil && game.canReview,
             difficulty: $setting.difficulty,
+            isCoachOn: $isCoachOn,
             newGame: requestNewGame,
             undo: game.undo,
             review: startReview
@@ -80,15 +86,30 @@ struct GameView: View {
         HStack {
             newGameMenu
             Spacer()
-            // On a narrow screen, the title becomes smaller before it goes onto two lines.
-            Text(title)
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text("Moves: \(game.moveCount)")
-                .font(.headline.monospacedDigit())
-                .lineLimit(1)
-                .padding(.leading, isCompact ? 8 : 16)
+            // On a narrow screen, the light of the coach needs the space next to the title.
+            let isStacked = isCompact && !isShort && game.isCoachOn
+            let layout = isStacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout())
+            layout {
+                // On a narrow screen, the title becomes smaller before it is cut.
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                HStack {
+                    Text("Moves: \(game.moveCount)")
+                        .font(.headline.monospacedDigit())
+                        .lineLimit(1)
+                    if let coach = game.coach {
+                        // The width does not change with the text, so the title does not move.
+                        CoachLight(status: coach.status)
+                            .frame(minWidth: isCompact ? nil : 120, alignment: .leading)
+                            .padding(.leading, isCompact ? 0 : 16)
+                    }
+                }
+                .padding(.leading, isStacked ? 0 : isCompact ? 8 : 16)
+            }
+            // On a short screen, the banner of the coach takes the place of the title.
+            .opacity(isShort && hasCoachBanner ? 0 : 1)
             Spacer()
             Button(action: startReview) {
                 Label("Review", systemImage: "magnifyingglass")
@@ -107,7 +128,8 @@ struct GameView: View {
     }
 
     /// A tap starts a new game. A long press opens the menu, where the player selects the
-    /// difficulty of the next new game. A change of difficulty does not change the current game.
+    /// difficulty of the next new game, and turns the coach on or off. A change of difficulty does
+    /// not change the current game.
     private var newGameMenu: some View {
         Menu {
             Picker("Difficulty", selection: $setting.difficulty) {
@@ -118,6 +140,8 @@ struct GameView: View {
             Button(action: requestNewGame) {
                 Label("New \(setting.difficulty.name) Game", systemImage: "rectangle.stack.badge.plus")
             }
+            Divider()
+            Toggle("Coach", isOn: $isCoachOn)
         } label: {
             Label("New Game", systemImage: "rectangle.stack.badge.plus")
         } primaryAction: {
@@ -130,6 +154,19 @@ struct GameView: View {
         let number = "Game #\(String(game.dealNumber))"
         guard let difficulty = game.difficulty else { return number }
         return "\(number) · \(difficulty.name)"
+    }
+
+    private var hasCoachBanner: Bool { game.coach?.losingMove != nil }
+
+    @ViewBuilder
+    private var coachBanner: some View {
+        if review == nil, let coach = game.coach, coach.losingMove != nil {
+            LosingMoveBanner(canUndo: game.canUndo, undo: game.undo, dismiss: coach.dismiss)
+                // Above the place of the message banner, because both can show.
+                .padding(.bottom, isShort ? 0 : 72)
+                .padding(.top, isShort ? 4 : 0)
+                .transition(.move(edge: isShort ? .top : .bottom).combined(with: .opacity))
+        }
     }
 
     @ViewBuilder

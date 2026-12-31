@@ -5,6 +5,7 @@ struct GameActions {
     let canUndo: Bool
     let canReview: Bool
     let difficulty: Binding<Difficulty>
+    let isCoachOn: Binding<Bool>
     let newGame: () -> Void
     let undo: () -> Void
     let review: () -> Void
@@ -21,7 +22,7 @@ extension FocusedValues {
     }
 }
 
-/// The menu bar commands: New Game (⌘N), Review Game (⌘R), Undo (⌘Z) and the Difficulty menu.
+/// The menu bar commands: New Game (⌘N), Review Game (⌘R), Coach, Undo (⌘Z) and the Difficulty menu.
 /// On a Mac they are in the menu bar. On an iPad with a keyboard, they are in the menu bar and in the keyboard shortcuts.
 struct GameCommands: Commands {
     @FocusedValue(\.gameActions) private var actions
@@ -34,6 +35,8 @@ struct GameCommands: Commands {
             Button("Review Game") { actions?.review() }
                 .keyboardShortcut("r")
                 .disabled(actions?.canReview != true)
+            Toggle("Coach", isOn: actions?.isCoachOn ?? .constant(false))
+                .disabled(actions == nil)
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { actions?.undo() }

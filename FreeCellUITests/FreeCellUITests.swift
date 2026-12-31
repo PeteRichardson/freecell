@@ -99,6 +99,43 @@ final class FreeCellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Moves: 1"].waitForExistence(timeout: 2))
     }
 
+    func testCoachWarnsAfterTheLosingMove() {
+        playToTheLosingMoveWithTheCoach()
+        XCTAssertFalse(app.staticTexts["That move lost the game."].exists)
+
+        card("10 of diamonds").tap()
+        XCTAssertTrue(app.staticTexts["That move lost the game."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Coach: Lost"].exists)
+        attachScreenshot("Losing move, portrait")
+        turn(to: .landscapeLeft)
+        XCTAssertTrue(app.buttons["Undo Move"].isHittable)
+        attachScreenshot("Losing move, landscape")
+
+        app.buttons["Undo Move"].tap()
+        XCTAssertTrue(app.staticTexts["Coach: Winnable"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["That move lost the game."].exists)
+    }
+
+    /// Starts again with the coach on, and does two moves. A move of the 10 of diamonds then loses the game.
+    private func playToTheLosingMoveWithTheCoach() {
+        // The launch argument sets the stored setting for this launch only.
+        app.terminate()
+        app.launchArguments += ["-coach", "YES"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Coach: Winnable"].waitForExistence(timeout: 10))
+        card("9 of clubs").tap()
+        XCTAssertTrue(app.staticTexts["Moves: 1"].waitForExistence(timeout: 2))
+        card("8 of spades").tap()
+        XCTAssertTrue(app.staticTexts["Moves: 2"].waitForExistence(timeout: 2))
+    }
+
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// Opens the New Game menu with a long press and selects a difficulty.
     private func select(_ difficulty: String) {
         app.buttons["New Game"].press(forDuration: 1.0)
