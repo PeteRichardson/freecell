@@ -55,15 +55,16 @@ The app is not on the App Store. You build it from source and install it with Xc
   shows the move that lost the game, next to a move that wins. Then you can step through the
   winning moves, and continue the game from any of them.
 - **Coach** — an option that helps you on each move. A light at the top tells you if you can
-  still win. When a move loses the game, the coach marks it at once and offers to undo it. It
-  does not show the correct move, so you can find it yourself. It is off by default.
+  still win. When a move loses the game, the coach marks it at once and offers to undo it. If
+  you need more help, **Show Moves** marks each legal move as winnable or lost. The coach is off
+  by default.
 - **Undo** for each move, and a confirmation before **New Game** abandons a game in progress.
 - **Victory screen** with falling suit symbols.
 - **Portrait and landscape** — on a wide, short screen (an iPhone in landscape), the free
   cells and foundations move to the sides, so that the columns have more height.
 - **A real Mac app** — the same SwiftUI code runs as a native macOS app, with a resizable
-  window and menu bar commands: **New Game** (⌘N), **Review Game** (⌘R), **Coach**, **Undo** (⌘Z) and
-  a **Difficulty** menu.
+  window and menu bar commands: **New Game** (⌘N), **Review Game** (⌘R), **Coach**,
+  **Show Moves** (⌘L), **Undo** (⌘Z) and a **Difficulty** menu.
 - **Traditional card art** — English-pattern court cards (CC0).
 
 ---
@@ -147,7 +148,20 @@ With the coach on:
 | Gray question mark | *Not known*: the position is too hard to check quickly |
 | Gray dots | *Checking*: the answer needs more time than usual |
 
-On a narrow screen (iPhone), only the symbol shows.
+On a narrow screen (iPhone, small iPad), only the symbol shows.
+
+**Show Moves** puts the same symbols on the cards that can move, and tells you how many of the
+legal moves can still win. A card has a green check mark if at least one of its moves can win.
+
+| Input, while the marks show | Effect |
+|-------|--------|
+| Tap a marked card | Selects the card and the cards on it, with a blue frame, and marks each place they can go to |
+| Tap a marked place | Moves the cards there. Then the marks go away |
+| Drag a card | Moves it as usual, and shows the marks for that card |
+| **Hide Moves** (Esc) | Removes the marks |
+
+Empty free cells are all the same, so only the first one has a mark. The same is true for empty
+columns.
 
 In a review:
 
@@ -166,6 +180,7 @@ On a Mac, the menu bar has the same commands:
 | File > New Game | ⌘N |
 | File > Review Game | ⌘R |
 | File > Coach (on or off) | — |
+| File > Show Moves | ⌘L |
 | Edit > Undo | ⌘Z |
 | Difficulty > Easy, Medium, Hard | — |
 
@@ -228,12 +243,13 @@ xcodebuild -scheme FreeCell -destination 'platform=macOS' -only-testing:FreeCell
 | `FreeCell/Model/Solver.swift` | Finds out if a position still has a win, and the moves that win. |
 | `FreeCell/Model/GameReview.swift` | Finds the move that lost a game, and steps through the winning moves |
 | `FreeCell/Model/Coach.swift` | Examines the game after each move and warns about the losing move |
+| `FreeCell/Model/MoveOptions.swift` | Finds the legal moves and which of them can win, for Show Moves |
 | `FreeCell/Model/GameModel.swift` | Game state, undo, automatic moves |
-| `FreeCell/Views/GameCommands.swift` | Menu bar commands: New Game, Review Game, Coach, Undo, Difficulty |
+| `FreeCell/Views/GameCommands.swift` | Menu bar commands: New Game, Review Game, Coach, Show Moves, Undo, Difficulty |
 | `FreeCell/Views/BoardLayout.swift` | Card positions for each screen size and orientation |
 | `FreeCell/Views/` | Other SwiftUI views: drag and drop, review, victory screen |
 | `FreeCellTests/` | Unit tests of the rules, the game model and the layout |
-| `FreeCellUITests/` | UI tests: tap, drag, illegal drag, New Game confirmation, landscape, review, coach |
+| `FreeCellUITests/` | UI tests: tap, drag, illegal drag, New Game confirmation, landscape, review, coach, Show Moves |
 | `scripts/rate_deals.sh` | Makes `FreeCell/DealDifficulty.txt` again with [Freecell Solver](https://fc-solve.shlomifish.org) (about 1 minute). See the script for its build needs |
 | `scripts/make_assets.sh` | Makes the card images from the SVG files (needs `librsvg`: `brew install librsvg`) |
 

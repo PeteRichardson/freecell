@@ -118,6 +118,16 @@ final class GameModel {
     /// The board before each of the player's moves, then the board now.
     private var positions: [Board] { history.map(\.board) + [board] }
 
+    var canShowMoves: Bool { isCoachOn && !isAutoplaying && !isWon }
+    var isShowingMoves: Bool { coach?.options != nil }
+
+    /// Shows or hides the marks on the legal moves.
+    func toggleMoves() {
+        guard canShowMoves, let coach else { return }
+        clearMessage()
+        if isShowingMoves { coach.hideMoves() } else { coach.showMoves(on: board) }
+    }
+
     /// Call this after each change of the history.
     private func updateCoach() {
         coach?.examine(positions: positions, moves: history.map(\.move))

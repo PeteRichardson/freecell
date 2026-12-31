@@ -60,9 +60,12 @@ struct GameView: View {
             canReview: review == nil && game.canReview,
             difficulty: $setting.difficulty,
             isCoachOn: $isCoachOn,
+            canShowMoves: review == nil && game.canShowMoves,
+            isShowingMoves: game.isShowingMoves,
             newGame: requestNewGame,
             undo: game.undo,
-            review: startReview
+            review: startReview,
+            toggleMoves: game.toggleMoves
         ))
     }
 
@@ -78,7 +81,11 @@ struct GameView: View {
         } else if isCompact {
             toolbarContent.labelStyle(.iconOnly)
         } else {
-            toolbarContent
+            // On a small iPad or in a small window, the text of the buttons does not always fit.
+            ViewThatFits(in: .horizontal) {
+                toolbarContent
+                toolbarContent.labelStyle(.iconOnly)
+            }
         }
     }
 
@@ -86,7 +93,7 @@ struct GameView: View {
         HStack {
             newGameMenu
             Spacer()
-            // On a narrow screen, the light of the coach needs the space next to the title.
+            // On a narrow screen, the buttons of the coach need the space next to the title.
             let isStacked = isCompact && !isShort && game.isCoachOn
             let layout = isStacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout())
             layout {
@@ -111,6 +118,12 @@ struct GameView: View {
             // On a short screen, the banner of the coach takes the place of the title.
             .opacity(isShort && hasCoachBanner ? 0 : 1)
             Spacer()
+            if game.isCoachOn {
+                Button(action: game.toggleMoves) {
+                    Label(game.isShowingMoves ? "Hide Moves" : "Show Moves", systemImage: game.isShowingMoves ? "eye.slash" : "eye")
+                }
+                .disabled(!game.canShowMoves)
+            }
             Button(action: startReview) {
                 Label("Review", systemImage: "magnifyingglass")
             }
@@ -156,16 +169,22 @@ struct GameView: View {
         return "\(number) · \(difficulty.name)"
     }
 
-    private var hasCoachBanner: Bool { game.coach?.losingMove != nil }
+    private var hasCoachBanner: Bool { game.coach?.losingMove != nil || game.isShowingMoves }
 
     @ViewBuilder
     private var coachBanner: some View {
-        if review == nil, let coach = game.coach, coach.losingMove != nil {
-            LosingMoveBanner(canUndo: game.canUndo, undo: game.undo, dismiss: coach.dismiss)
-                // Above the place of the message banner, because both can show.
-                .padding(.bottom, isShort ? 0 : 72)
-                .padding(.top, isShort ? 4 : 0)
-                .transition(.move(edge: isShort ? .top : .bottom).combined(with: .opacity))
+        if review == nil, let coach = game.coach {
+            Group {
+                if coach.losingMove != nil {
+                    LosingMoveBanner(canUndo: game.canUndo, undo: game.undo, dismiss: coach.dismiss)
+                } else if let options = coach.options {
+                    MoveOptionsBanner(options: options, close: coach.hideMoves)
+                }
+            }
+            // Above the place of the message banner, because both can show.
+            .padding(.bottom, isShort ? 0 : 72)
+            .padding(.top, isShort ? 4 : 0)
+            .transition(.move(edge: isShort ? .top : .bottom).combined(with: .opacity))
         }
     }
 
@@ -193,6 +212,7 @@ struct GameView: View {
 
     private func startReview() {
         guard review == nil, game.canReview else { return }
+        game.coach?.hideMoves()
         review = game.makeReview()
     }
 

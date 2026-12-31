@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Tells the player after each move if the game still has a win, and warns when a move loses it.
-/// It does not show which moves win.
+/// It shows which moves win only when the player asks for it.
 @MainActor @Observable
 final class Coach {
     enum Status: Equatable {
@@ -26,6 +26,8 @@ final class Coach {
     private(set) var status = Status.checking
     /// The player's last move, if it lost the game. Nil after a later move, or after `dismiss()`.
     private(set) var losingMove: LosingMove?
+    /// The marked moves, while the player looks at them. Nil after each change of the game.
+    private(set) var options: MoveOptions?
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -34,6 +36,7 @@ final class Coach {
     func examine(positions: [Board], moves: [Move], limit: Int = Coach.limit) {
         task?.cancel()
         dismiss()
+        hideMoves()
         task = Task { [weak self] in
             let search = Task.detached(priority: .userInitiated) { ReviewFinding.find(in: positions, limit: limit) }
             let slow = Task { [weak self] in
@@ -55,9 +58,22 @@ final class Coach {
         if losingMove != nil { withAnimation { losingMove = nil } }
     }
 
+    /// Marks the legal moves on `board`, which must be the board of the last `examine`.
+    func showMoves(on board: Board) {
+        dismiss()
+        options?.cancel()
+        withAnimation { options = MoveOptions(board: board) }
+    }
+
+    func hideMoves() {
+        options?.cancel()
+        if options != nil { withAnimation { options = nil } }
+    }
+
     /// Stops the solver.
     func cancel() {
         task?.cancel()
+        options?.cancel()
     }
 
     /// Waits until the status is up to date. For tests.

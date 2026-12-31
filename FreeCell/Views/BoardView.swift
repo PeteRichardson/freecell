@@ -30,6 +30,8 @@ struct BoardView: View {
     private var board: Board { review?.board ?? game.board }
     private var lastMovedCardIDs: Set<Int> { review?.lastMovedCardIDs ?? game.lastMovedCardIDs }
 
+    private var options: MoveOptions? { review == nil ? game.coach?.options : nil }
+
     private static let space = "board"
 
     var body: some View {
@@ -47,6 +49,8 @@ struct BoardView: View {
                     if let move = review.winningMove { moveHighlight(move, color: .yellow, ring: 1, layout: layout) }
                 } else if let losing = game.coach?.losingMove {
                     losingMoveHighlight(losing, layout: layout)
+                } else if let options {
+                    selectionMarks(options, layout: layout)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
@@ -102,14 +106,70 @@ struct BoardView: View {
         }
         if isDragged { z += 1000 }
 
+        // While cards are selected, only the places they can go to have marks.
+        let status = options?.selection == nil ? options?.status(of: source(placed)) : nil
+
         return CardView(card: placed.card, cornerRadius: layout.cornerRadius)
+            .accessibilityValue(status.map { "Can move: \($0.name)" } ?? "")
             .frame(width: layout.cardSize.width, height: layout.cardSize.height)
+            .overlay(alignment: .topTrailing) {
+                if let status {
+                    // The mark fits in the part of a covered card that shows.
+                    let size = min(layout.cardSize.width * 0.36, stripHeight(placed, layout: layout) * 0.9)
+                    StatusSymbol(status: status)
+                        .font(.system(size: size * 0.85))
+                        .frame(width: size, height: size)
+                        .padding(.trailing, layout.cardSize.width * 0.04)
+                        .accessibilityHidden(true)
+                }
+            }
             .shadow(color: .black.opacity(isDragged ? 0.45 : 0.25), radius: isDragged ? 8 : 1.5, y: isDragged ? 4 : 1)
             .contentShape(RoundedRectangle(cornerRadius: layout.cornerRadius))
-            .onTapGesture { game.autoMove(from: placed.pile, index: placed.index) }
+            .onTapGesture {
+                if let options { options.toggle(source(placed)) } else { game.autoMove(from: placed.pile, index: placed.index) }
+            }
             .gesture(dragGesture(for: placed, layout: layout))
             .position(x: placed.frame.midX + offset.width, y: placed.frame.midY + offset.height)
             .zIndex(z)
+    }
+
+    /// The card and the cards on it.
+    private func source(_ placed: PlacedCard) -> MoveOptions.Source {
+        .init(pile: placed.pile, count: board.cards(in: placed.pile).count - placed.index)
+    }
+
+    /// The height of the part of a card that shows.
+    private func stripHeight(_ placed: PlacedCard, layout: BoardLayout) -> CGFloat {
+        guard case .cascade(let column) = placed.pile else { return layout.visibleRect(placed.pile).height }
+        let count = board.cascades[column].count
+        return placed.index == count - 1 ? layout.cardSize.height : layout.overlap(cardCount: count)
+    }
+
+    /// A blue frame around the selected cards, and a mark on each place they can go to.
+    /// A tap on a marked place does the move.
+    @ViewBuilder
+    private func selectionMarks(_ options: MoveOptions, layout: BoardLayout) -> some View {
+        if let selection = options.selection {
+            let lineWidth = highlightLineWidth(layout)
+            cardFrame(ofLast: selection.count, in: selection.pile, color: .blue, layout: layout)
+            ForEach(options.selectedOptions, id: \.move) { option in
+                let target = targetRect(option.move.to, layout: layout)
+                RoundedRectangle(cornerRadius: layout.cornerRadius)
+                    .strokeBorder(option.status.color, lineWidth: lineWidth)
+                    .overlay {
+                        StatusSymbol(status: option.status)
+                            .font(.system(size: min(layout.cardSize.width * 0.45, target.height * 0.8)))
+                    }
+                    .contentShape(Rectangle())
+                    .frame(width: target.width, height: target.height)
+                    .onTapGesture { game.perform(option.move) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(board.description(of: option.move)): \(option.status.name)")
+                    .accessibilityAddTraits(.isButton)
+                    .position(x: target.midX, y: target.midY)
+                    .zIndex(901)
+            }
+        }
     }
 
     @ViewBuilder
@@ -214,7 +274,10 @@ struct BoardView: View {
     private func dragGesture(for placed: PlacedCard, layout: BoardLayout) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
             .onChanged { value in
-                if drag == nil { drag = startDrag(placed) }
+                if drag == nil {
+                    drag = startDrag(placed)
+                    options?.select(source(placed))
+                }
                 guard var state = drag, state.isValid else { return }
                 state.translation = value.translation
                 let frame = placed.frame.offsetBy(dx: value.translation.width, dy: value.translation.height)

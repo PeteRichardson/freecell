@@ -29,7 +29,7 @@ An examination of the player's game that finds the losing move and shows moves t
 _Avoid_: Analysis, replay, hint
 
 **Coach**:
-An option that examines the game after each move, tells the player if the position is winnable or lost, and warns after the losing move. It does not show moves that win.
+An option that examines the game after each move, tells the player if the position is winnable or lost, and warns after the losing move. When the player asks (Show Moves), it also marks each legal move as winnable or lost.
 _Avoid_: Hint, tutor, assistant
 
 **Losing move**:

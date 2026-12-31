@@ -20,7 +20,7 @@ struct CoachLight: View {
     }
 }
 
-/// The symbol for a status.
+/// The symbol for a status, in the toolbar and on the board.
 struct StatusSymbol: View {
     let status: Coach.Status
 
@@ -56,6 +56,38 @@ extension Coach.Status {
         case .winnable: .green
         case .lost: .red
         }
+    }
+}
+
+/// The text while the legal moves have marks.
+struct MoveOptionsBanner: View {
+    let options: MoveOptions
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(spacing: 0) {
+                Text(options.summary)
+                    .font(.callout.weight(.medium))
+                if options.options?.isEmpty == false {
+                    Text(options.selection == nil ? "Tap a marked card to see where it can go." : "Tap a marked place to move there.")
+                        .font(.caption)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Button(action: close) {
+                Label("Hide Moves", systemImage: "xmark").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.borderless)
+            .tint(.primary)
+            .keyboardShortcut(.cancelAction)
+            // The button in the toolbar has the same name.
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
     }
 }
 

@@ -116,6 +116,27 @@ final class FreeCellUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["That move lost the game."].exists)
     }
 
+    func testShowMovesMarksTheMovesAndPlaysOne() {
+        playToTheLosingMoveWithTheCoach()
+
+        app.buttons["Show Moves"].tap()
+        XCTAssertTrue(app.staticTexts["Tap a marked card to see where it can go."].waitForExistence(timeout: 20))
+        attachScreenshot("Show moves, cards, portrait")
+        card("10 of diamonds").tap()
+        let losing = app.buttons["10 of diamonds to a free cell: Lost"]
+        XCTAssertTrue(losing.waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Moves: 2"].exists)
+        attachScreenshot("Show moves, places, portrait")
+        turn(to: .landscapeLeft)
+        attachScreenshot("Show moves, places, landscape")
+        turn(to: .portrait)
+
+        losing.tap()
+        XCTAssertTrue(app.staticTexts["Moves: 3"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["That move lost the game."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Show Moves"].exists)
+    }
+
     /// Starts again with the coach on, and does two moves. A move of the 10 of diamonds then loses the game.
     private func playToTheLosingMoveWithTheCoach() {
         // The launch argument sets the stored setting for this launch only.
