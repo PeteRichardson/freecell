@@ -4,6 +4,8 @@ import SwiftUI
 /// changes pile moves smoothly to its new place.
 struct BoardView: View {
     let game: GameModel
+    /// If there is a review, the view shows its board, and the cards do not accept input.
+    var review: GameReview?
     @State private var drag: DragState?
 
     private struct DragState {
@@ -25,6 +27,9 @@ struct BoardView: View {
         var id: Int { card.id }
     }
 
+    private var board: Board { review?.board ?? game.board }
+    private var lastMovedCardIDs: Set<Int> { review?.lastMovedCardIDs ?? game.lastMovedCardIDs }
+
     private static let space = "board"
 
     var body: some View {
@@ -36,10 +41,15 @@ struct BoardView: View {
                     card(placed, layout: layout)
                 }
                 targetHighlight(layout)
+                if let review {
+                    // The red frame is around the yellow one, so both show if the moves use the same card or pile.
+                    if let move = review.losingMove { moveHighlight(move, color: .red, ring: 2, layout: layout) }
+                    if let move = review.winningMove { moveHighlight(move, color: .yellow, ring: 1, layout: layout) }
+                }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .coordinateSpace(.named(Self.space))
-            .allowsHitTesting(!game.isAutoplaying && !game.isWon)
+            .allowsHitTesting(review == nil && !game.isAutoplaying && !game.isWon)
         }
     }
 
@@ -85,7 +95,7 @@ struct BoardView: View {
             // In a side stack, each pile is above the pile before it, and above all columns.
             // A card that moved last does not go higher, because it would cover the next pile.
             z += 300 + Double(position) * 20
-        } else if game.lastMovedCardIDs.contains(placed.card.id) {
+        } else if lastMovedCardIDs.contains(placed.card.id) {
             z += 100
         }
         if isDragged { z += 1000 }
@@ -113,15 +123,43 @@ struct BoardView: View {
         }
     }
 
+    /// A frame around the cards that move, and a dashed frame around the place they go to.
+    /// The frames are outside the cards, so they do not cover the ranks. Ring 1 touches the card.
+    private func moveHighlight(_ move: Move, color: Color, ring: CGFloat, layout: BoardLayout) -> some View {
+        let lineWidth = max(2, min(4, layout.cardSize.width * 0.04))
+        let inset = -ring * lineWidth
+        let shape = RoundedRectangle(cornerRadius: layout.cornerRadius - inset)
+        let source = sourceRect(move, layout: layout).insetBy(dx: inset, dy: inset)
+        let target = targetRect(move.to, layout: layout).insetBy(dx: inset, dy: inset)
+        return ZStack(alignment: .topLeading) {
+            shape.strokeBorder(color, lineWidth: lineWidth)
+                .frame(width: source.width, height: source.height)
+                .position(x: source.midX, y: source.midY)
+            shape.strokeBorder(color, style: StrokeStyle(lineWidth: lineWidth, dash: [lineWidth * 2, lineWidth * 1.3]))
+                .frame(width: target.width, height: target.height)
+                .position(x: target.midX, y: target.midY)
+        }
+        .zIndex(900)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// The rectangle around the cards that `move` takes.
+    private func sourceRect(_ move: Move, layout: BoardLayout) -> CGRect {
+        guard case .cascade(let column) = move.from else { return layout.visibleRect(move.from) }
+        let count = board.cascades[column].count
+        return layout.cardRect(cascade: column, index: max(0, count - move.count), count: count)
+            .union(layout.cardRect(cascade: column, index: max(0, count - 1), count: count))
+    }
+
     /// The rectangle of the card that the dragged cards will go on, or of the empty pile.
     private func targetRect(_ pile: Pile, layout: BoardLayout) -> CGRect {
         guard case .cascade(let column) = pile else { return layout.visibleRect(pile) }
-        let count = game.board.cascades[column].count
+        let count = board.cascades[column].count
         return layout.cardRect(cascade: column, index: max(0, count - 1), count: count)
     }
 
     private func placedCards(_ layout: BoardLayout) -> [PlacedCard] {
-        let board = game.board
         var result: [PlacedCard] = []
         for (i, card) in board.freeCells.enumerated() {
             if let card {

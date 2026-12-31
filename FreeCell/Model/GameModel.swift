@@ -5,7 +5,6 @@ import SwiftUI
 final class GameModel {
     private(set) var board: Board
     private(set) var dealNumber: Int
-    private(set) var moveCount = 0
     /// True while cards go to the foundations by themselves. The board does not accept input then.
     private(set) var isAutoplaying = false
     /// The cards that moved last. The view draws them above other cards while they fly.
@@ -15,14 +14,17 @@ final class GameModel {
     /// Goes up by one for each refused move, to start haptic feedback.
     private(set) var refusedMoveCount = 0
 
-    private var history: [(board: Board, moveCount: Int)] = []
+    /// The player's moves, each with the board before it.
+    private var history: [(board: Board, move: Move)] = []
     private var autoplayTask: Task<Void, Never>?
     private var messageTask: Task<Void, Never>?
 
     /// The difficulty of the deal on the board, or nil if the deal has no rating.
     var difficulty: Difficulty? { Deal.difficulty(of: dealNumber) }
+    var moveCount: Int { history.count }
     var isWon: Bool { board.isWon }
     var canUndo: Bool { !history.isEmpty && !isAutoplaying && !isWon }
+    var canReview: Bool { !isAutoplaying && !isWon }
     /// True when a new game would throw away the player's work.
     var isInProgress: Bool { moveCount > 0 && !isWon }
 
@@ -74,24 +76,39 @@ final class GameModel {
     func newGame(number: Int) {
         autoplayTask?.cancel()
         isAutoplaying = false
-        history.removeAll()
         lastMovedCardIDs = []
         clearMessage()
         withAnimation(.easeInOut(duration: 0.4)) {
             dealNumber = number
-            moveCount = 0
+            history.removeAll()
             board = Deal.board(number: number)
         }
         startAutoplay()
     }
 
     func undo() {
-        guard canUndo, let last = history.popLast() else { return }
+        guard canUndo else { return }
         clearMessage()
         withAnimation(Self.moveAnimation) {
             lastMovedCardIDs = []
-            board = last.board
-            moveCount = last.moveCount
+            board = history.removeLast().board
+        }
+    }
+
+    /// Starts a review of the game so far.
+    func makeReview() -> GameReview {
+        clearMessage()
+        return GameReview(positions: history.map(\.board) + [board], moves: history.map(\.move))
+    }
+
+    /// Continues the game from the board that the review shows. Undo goes back through the moves
+    /// that led to that board.
+    func play(from review: GameReview) {
+        guard canReview, let (positions, moves) = review.continuation else { return }
+        withAnimation(Self.moveAnimation) {
+            lastMovedCardIDs = []
+            history = zip(positions, moves).map { ($0, $1) }
+            board = positions.last!
         }
     }
 
@@ -104,11 +121,10 @@ final class GameModel {
             return false
         }
         clearMessage()
-        history.append((board, moveCount))
         withAnimation(Self.moveAnimation) {
+            history.append((board, move))
             lastMovedCardIDs = Set(board.cards(in: move.from).suffix(move.count).map(\.id))
             board.apply(move)
-            moveCount += 1
         }
         startAutoplay()
         return true

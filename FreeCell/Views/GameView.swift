@@ -4,12 +4,18 @@ struct GameView: View {
     @State private var setting: DifficultySetting
     @State private var game: GameModel
     @State private var isConfirmingNewGame = false
+    /// The review of the current game, while it is open.
+    @State private var review: GameReview?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// A narrow screen, such as an iPhone in portrait.
     private var isCompact: Bool { sizeClass == .compact }
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// A short screen, such as an iPhone in landscape.
+    private var isShort: Bool { verticalSizeClass == .compact }
     #else
     private let isCompact = false
+    private let isShort = false
     #endif
 
     init() {
@@ -21,7 +27,7 @@ struct GameView: View {
     var body: some View {
         VStack(spacing: 0) {
             toolbar
-            BoardView(game: game)
+            BoardView(game: game, review: review)
                 .padding(.horizontal, 8)
                 .padding(.bottom, 4)
         }
@@ -45,17 +51,25 @@ struct GameView: View {
             Text("This game is not finished. If you start a new game, you lose your progress.")
         }
         .focusedSceneValue(\.gameActions, GameActions(
-            canUndo: game.canUndo,
+            canUndo: review == nil && game.canUndo,
+            canReview: review == nil && game.canReview,
             difficulty: $setting.difficulty,
             newGame: requestNewGame,
-            undo: game.undo
+            undo: game.undo,
+            review: startReview
         ))
     }
 
     @ViewBuilder
     private var toolbar: some View {
         // A narrow screen (iPhone) has room for the button icons only.
-        if isCompact {
+        if let review {
+            let bar = ReviewBar(review: review, isCompact: isCompact, isShort: isShort, close: closeReview) {
+                game.play(from: review)
+                closeReview()
+            }
+            if isCompact || isShort { bar.labelStyle(.iconOnly) } else { bar }
+        } else if isCompact {
             toolbarContent.labelStyle(.iconOnly)
         } else {
             toolbarContent
@@ -76,6 +90,10 @@ struct GameView: View {
                 .lineLimit(1)
                 .padding(.leading, isCompact ? 8 : 16)
             Spacer()
+            Button(action: startReview) {
+                Label("Review", systemImage: "magnifyingglass")
+            }
+            .disabled(!game.canReview)
             Button(action: game.undo) {
                 Label("Undo", systemImage: "arrow.uturn.backward")
             }
@@ -136,7 +154,18 @@ struct GameView: View {
         }
     }
 
+    private func startReview() {
+        guard review == nil, game.canReview else { return }
+        review = game.makeReview()
+    }
+
+    private func closeReview() {
+        review?.cancel()
+        withAnimation(GameModel.moveAnimation) { review = nil }
+    }
+
     private func startNewGame() {
+        closeReview()
         game.newGame(difficulty: setting.difficulty)
     }
 }

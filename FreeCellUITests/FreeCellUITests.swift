@@ -88,6 +88,17 @@ final class FreeCellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Moves: 0"].waitForExistence(timeout: 2))
     }
 
+    func testReviewStepsThroughAWinAndContinuesTheGame() {
+        XCTAssertTrue(app.staticTexts["Game #1 · Medium"].waitForExistence(timeout: 5))
+        app.buttons["Review"].tap()
+        XCTAssertTrue(app.staticTexts["You can still win from here."].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["Back"].isEnabled)
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.buttons["Back"].isEnabled)
+        app.buttons["Play from Here"].tap()
+        XCTAssertTrue(app.staticTexts["Moves: 1"].waitForExistence(timeout: 2))
+    }
+
     /// Opens the New Game menu with a long press and selects a difficulty.
     private func select(_ difficulty: String) {
         app.buttons["New Game"].press(forDuration: 1.0)
