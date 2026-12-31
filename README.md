@@ -51,12 +51,16 @@ The app is not on the App Store. You build it from source and install it with Xc
 - **Easy, Medium and Hard games** — each deal has a fixed difficulty, from how much work a
   solver needs to solve it. A new game is a random deal of the difficulty you select. The
   default is Easy, and iCloud syncs your selection to your other devices.
+- **Game review** — when you are stuck, **Review** tells you if you can still win. If not, it
+  shows the move that lost the game, next to a move that wins. Then you can step through the
+  winning moves, and continue the game from any of them.
 - **Undo** for each move, and a confirmation before **New Game** abandons a game in progress.
 - **Victory screen** with falling suit symbols.
 - **Portrait and landscape** — on a wide, short screen (an iPhone in landscape), the free
   cells and foundations move to the sides, so that the columns have more height.
 - **A real Mac app** — the same SwiftUI code runs as a native macOS app, with a resizable
-  window and menu bar commands: **New Game** (⌘N), **Undo** (⌘Z) and a **Difficulty** menu.
+  window and menu bar commands: **New Game** (⌘N), **Review Game** (⌘R), **Undo** (⌘Z) and a
+  **Difficulty** menu.
 - **Traditional card art** — English-pattern court cards (CC0).
 
 ---
@@ -129,14 +133,24 @@ On a Mac, a click is the same as a tap.
 | **New Game** (tap) | Starts a new random deal at the selected difficulty. During a game, it asks "Abandon this game?" first |
 | **New Game** (touch and hold; on a Mac, the arrow) | Opens a menu to select Easy, Medium or Hard. The current game does not change; the next new game uses the selection |
 | **Undo** | Reverses the last move. Not available during automatic moves |
+| **Review** | Examines the game so far and opens the review. The current game does not change |
 
-On a narrow screen (iPhone), the **New Game** and **Undo** buttons show only their icons.
+In a review:
+
+| Input | Effect |
+|-------|--------|
+| **Next**, **Back** (→ and ← on a keyboard) | Shows the winning moves one at a time. A solid frame shows the cards that move, and a dashed frame shows where they go. Yellow is a winning move; red is your move that lost the game |
+| **Play from Here** | Continues the game from the position on the screen. **Undo** still goes back to the start |
+| **Close Review** (Esc) | Goes back to the game as it was |
+
+On a narrow screen (iPhone), the buttons show only their icons.
 
 On a Mac, the menu bar has the same commands:
 
 | Menu command | Shortcut |
 |--------------|----------|
 | File > New Game | ⌘N |
+| File > Review Game | ⌘R |
 | Edit > Undo | ⌘Z |
 | Difficulty > Easy, Medium, Hard | — |
 
@@ -157,7 +171,10 @@ Debug builds accept two launch arguments. Set them in the scheme, under *Run > A
 
 - **No saved game**: the app does not save the game. If the app stops, the next launch
   starts a new deal.
-- **No statistics, hints or solver**: the app does not count wins and does not suggest moves.
+- **No statistics**: the app does not count wins.
+- **A review can have no exact answer**: the solver stops after 500,000 positions. For a few
+  hard positions, the review then gives a range of moves, or no answer. The moves it shows win,
+  but they are not always the shortest solution.
 - **No deal selection in the app**: you can choose a deal number only with the `-deal`
   launch argument in a debug build.
 - **Not tested on a real iPad or iPhone**: the app is tested in the iPad and iPhone
@@ -191,12 +208,14 @@ xcodebuild -scheme FreeCell -destination 'platform=macOS' -only-testing:FreeCell
 | `FreeCell/Model/Deal.swift` | Microsoft-numbered deals |
 | `FreeCell/Model/Difficulty.swift` | The difficulty of each deal, read from `FreeCell/DealDifficulty.txt` |
 | `FreeCell/Model/DifficultySetting.swift` | The selected difficulty, synced with iCloud |
+| `FreeCell/Model/Solver.swift` | Finds out if a position still has a win, and the moves that win. |
+| `FreeCell/Model/GameReview.swift` | Finds the move that lost a game, and steps through the winning moves |
 | `FreeCell/Model/GameModel.swift` | Game state, undo, automatic moves |
-| `FreeCell/Views/GameCommands.swift` | Menu bar commands: New Game, Undo, Difficulty |
+| `FreeCell/Views/GameCommands.swift` | Menu bar commands: New Game, Review Game, Undo, Difficulty |
 | `FreeCell/Views/BoardLayout.swift` | Card positions for each screen size and orientation |
-| `FreeCell/Views/` | Other SwiftUI views: drag and drop, victory screen |
+| `FreeCell/Views/` | Other SwiftUI views: drag and drop, review, victory screen |
 | `FreeCellTests/` | Unit tests of the rules, the game model and the layout |
-| `FreeCellUITests/` | UI tests: tap, drag, illegal drag, New Game confirmation, landscape |
+| `FreeCellUITests/` | UI tests: tap, drag, illegal drag, New Game confirmation, landscape, review |
 | `scripts/rate_deals.sh` | Makes `FreeCell/DealDifficulty.txt` again with [Freecell Solver](https://fc-solve.shlomifish.org) (about 1 minute). See the script for its build needs |
 | `scripts/make_assets.sh` | Makes the card images from the SVG files (needs `librsvg`: `brew install librsvg`) |
 
@@ -216,4 +235,4 @@ The card images are the "English pattern" playing cards by Dmitry Fomin, from
 They are released under CC0 (public domain).
 
 The deal difficulties come from [Freecell Solver](https://fc-solve.shlomifish.org) by Shlomi
-Fish (MIT License), which `scripts/rate_deals.sh` runs. The app does not contain the solver.
+Fish (MIT License), which `scripts/rate_deals.sh` runs. The app does not contain Freecell Solver.

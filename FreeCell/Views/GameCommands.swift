@@ -3,9 +3,11 @@ import SwiftUI
 /// What the menu bar can do to the game in the front window.
 struct GameActions {
     let canUndo: Bool
+    let canReview: Bool
     let difficulty: Binding<Difficulty>
     let newGame: () -> Void
     let undo: () -> Void
+    let review: () -> Void
 }
 
 struct GameActionsKey: FocusedValueKey {
@@ -19,8 +21,8 @@ extension FocusedValues {
     }
 }
 
-/// The menu bar commands: New Game (⌘N), Undo (⌘Z) and the Difficulty menu. On a Mac they are in
-/// the menu bar. On an iPad with a keyboard, they are in the menu bar and in the keyboard shortcuts.
+/// The menu bar commands: New Game (⌘N), Review Game (⌘R), Undo (⌘Z) and the Difficulty menu.
+/// On a Mac they are in the menu bar. On an iPad with a keyboard, they are in the menu bar and in the keyboard shortcuts.
 struct GameCommands: Commands {
     @FocusedValue(\.gameActions) private var actions
 
@@ -29,6 +31,9 @@ struct GameCommands: Commands {
             Button("New Game") { actions?.newGame() }
                 .keyboardShortcut("n")
                 .disabled(actions == nil)
+            Button("Review Game") { actions?.review() }
+                .keyboardShortcut("r")
+                .disabled(actions?.canReview != true)
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { actions?.undo() }
